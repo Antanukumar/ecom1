@@ -80,7 +80,7 @@ public class Amazon {
             
         } finally {
             // Close Chrome when the script finishes.
-//            driver.quit();
+            driver.quit();
         }
     }
 }
