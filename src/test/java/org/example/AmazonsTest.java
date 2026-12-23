@@ -19,7 +19,7 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 
-public class amazonsc {
+public class AmazonsTest {
 
     private WebDriver driver;
     private WebDriverWait wait;
@@ -47,7 +47,7 @@ public class amazonsc {
         Files.copy(screenshot.toPath(), destination,
                 StandardCopyOption.REPLACE_EXISTING);
 
-        System.out.println("Screenshot saved to: " + destination.toAbsolutePath());
+        System.out.print("Screenshot saved to: " + destination.toAbsolutePath());
     }
 
     @AfterMethod(alwaysRun = true)

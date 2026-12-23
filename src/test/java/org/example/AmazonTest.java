@@ -57,7 +57,9 @@ public class AmazonTest {
         wait.until(d -> {
             for (String handle : d.getWindowHandles()) {
                 d.switchTo().window(handle);
-                if (d.getCurrentUrl().contains("/dp/")) {
+                String currentUrl = d.getCurrentUrl();
+                Assert.assertNotNull(currentUrl);
+                if (currentUrl.contains("/dp/")) {
                     return true;
                 }
             }
@@ -77,12 +79,16 @@ public class AmazonTest {
                         By.name("proceedToRetailCheckout")))
                 .click();
 
-        wait.until(d -> d.getCurrentUrl().contains("checkout")
-                || !d.findElements(By.id("paymentInformation_feature_div")).isEmpty());
+        wait.until(d -> {
+            String currentUrl = d.getCurrentUrl();
+            Assert.assertNotNull(currentUrl);
+            return currentUrl.contains("checkout")
+                    || !d.findElements(By.id("paymentInformation_feature_div")).isEmpty();
+        });
 
         List<WebElement> dropdowns =
                 driver.findElements(By.cssSelector("span[id$='-announce']"));
-        System.out.println("Dropdown count: " + dropdowns.size());
+        System.out.print("Dropdown count: " + dropdowns.size());
     }
 
     @Test
@@ -103,7 +109,7 @@ public class AmazonTest {
         Files.copy(screenshot.toPath(), destination,
                 StandardCopyOption.REPLACE_EXISTING);
 
-        System.out.println("Screenshot saved to: " + destination.toAbsolutePath());
+        System.out.print("Screenshot saved to: " + destination.toAbsolutePath());
     }
 
     private void dismissPopup() {
@@ -122,7 +128,7 @@ public class AmazonTest {
                 By.cssSelector("input[id*='lower-bound-slider']"));
 
         if (sliders.isEmpty()) {
-            System.out.println("No price slider, skipping filter.");
+            System.out.print("No price slider, skipping filter.");
             return;
         }
 
