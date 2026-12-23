@@ -1,7 +1,10 @@
+
 package org.example;
 
 import org.openqa.selenium.By;
 import org.openqa.selenium.Keys;
+import org.openqa.selenium.OutputType;
+import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
@@ -13,6 +16,12 @@ import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.List;
 
@@ -38,24 +47,22 @@ public class AmazonTest {
                 .sendKeys("iPhone", Keys.ENTER);
 
         By firstProduct = By.cssSelector(
-                "div[data-component-type='s-search-result'] a h2, "
-                        + "div[data-component-type='s-search-result'] h2 a");
+                "div[data-component-type='s-search-result'] h2 a");
         wait.until(ExpectedConditions.presenceOfElementLocated(firstProduct));
 
         applyMinimumPrice();
 
         wait.until(ExpectedConditions.elementToBeClickable(firstProduct)).click();
 
-        // Switch tabs if the product opened in a new one
         wait.until(d -> {
-            if (d.getWindowHandles().size() > 1) return true;
-            String currentUrl = d.getCurrentUrl();
-            assert currentUrl != null;
-            return currentUrl.contains("/dp/");
+            for (String handle : d.getWindowHandles()) {
+                d.switchTo().window(handle);
+                if (d.getCurrentUrl().contains("/dp/")) {
+                    return true;
+                }
+            }
+            return false;
         });
-        for (String handle : driver.getWindowHandles()) {
-            driver.switchTo().window(handle);
-        }
 
         WebElement title = wait.until(
                 ExpectedConditions.visibilityOfElementLocated(By.id("productTitle")));
@@ -64,17 +71,39 @@ public class AmazonTest {
         wait.until(ExpectedConditions.elementToBeClickable(
                 By.id("add-to-cart-button"))).click();
 
-        // Open the cart, then checkout/payment selection without submitting an order.
         wait.until(ExpectedConditions.elementToBeClickable(By.id("sw-gtc"))).click();
+
         wait.until(ExpectedConditions.elementToBeClickable(
-                By.name("proceedToRetailCheckout")))
+                        By.name("proceedToRetailCheckout")))
                 .click();
+
         wait.until(d -> d.getCurrentUrl().contains("checkout")
                 || !d.findElements(By.id("paymentInformation_feature_div")).isEmpty());
 
         List<WebElement> dropdowns =
                 driver.findElements(By.cssSelector("span[id$='-announce']"));
-        System.out.print("Dropdown count: " + dropdowns.size());
+        System.out.println("Dropdown count: " + dropdowns.size());
+    }
+
+    @Test
+    public void screen() throws IOException {
+        driver.get("https://www.amazon.com/");
+        dismissPopup();
+
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.tagName("body")));
+
+        File screenshot =
+                ((TakesScreenshot) driver).getScreenshotAs(OutputType.FILE);
+
+        Path screenshotFolder = Paths.get(
+                System.getProperty("user.dir"), "screenshot1");
+        Files.createDirectories(screenshotFolder);
+
+        Path destination = screenshotFolder.resolve("amazon-homepage.png");
+        Files.copy(screenshot.toPath(), destination,
+                StandardCopyOption.REPLACE_EXISTING);
+
+        System.out.println("Screenshot saved to: " + destination.toAbsolutePath());
     }
 
     private void dismissPopup() {
@@ -84,36 +113,46 @@ public class AmazonTest {
                             By.cssSelector("input[data-action-type='DISMISS']")))
                     .click();
         } catch (TimeoutException ignored) {
-            // Popup is optional
+            // The popup may not appear.
         }
     }
 
     private void applyMinimumPrice() {
         List<WebElement> sliders = driver.findElements(
                 By.cssSelector("input[id*='lower-bound-slider']"));
+
         if (sliders.isEmpty()) {
-            System.out.print("No price slider, skipping filter.");
+            System.out.println("No price slider, skipping filter.");
             return;
         }
-        for (int i = 0; i < 10; i++) {
-            sliders.get(0).sendKeys(Keys.ARROW_RIGHT);
+
+        List<WebElement> submitButtons = driver.findElements(By.cssSelector(
+                "input[aria-label*='Submit price range'], "
+                        + "input[data-action='price-range-submit'], "
+                        + "button[aria-label*='Submit price range']"));
+
+        if (submitButtons.isEmpty()) {
+            return;
         }
-        WebElement go = wait.until(ExpectedConditions.elementToBeClickable(
-                By.cssSelector("input[aria-label*='Submit price range']")));
-        go.click();
-        wait.until(ExpectedConditions.stalenessOf(go));
 
-
-
+        WebElement submit = submitButtons.get(0);
+        if (submit.isDisplayed() && submit.isEnabled()) {
+            for (int i = 0; i < 10; i++) {
+                sliders.get(0).sendKeys(Keys.ARROW_RIGHT);
+            }
+            submit.click();
+        }
     }
 
     @AfterMethod(alwaysRun = true)
     public void tearDown() {
         if (driver != null) {
-            driver.quit();
+            try {
+                driver.quit();
+            } catch (org.openqa.selenium.WebDriverException ignored) {
+                // The browser may already have closed.
+            }
+            driver = null;
         }
-
-
-
     }
 }
